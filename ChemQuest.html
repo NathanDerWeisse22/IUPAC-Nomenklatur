@@ -1,0 +1,141 @@
+<!doctype html><html lang="de"><head><meta charset="utf-8">
+<title>ChemQuest</title>
+<meta name="claude:search" content="Lernspiel zur IUPAC-Nomenklatur von Alkanen und Alkanolen. Man benennt Strukturformeln oder zeichnet Moleküle mit allen H-Atomen und lässt sie prüfen. Mit Punkten, Schwierigkeitsstufen und Lernfortschritt.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,700&display=swap">
+<style>
+:root{color-scheme:light;--bg:#eef2fb;--card:#fff;--ink:#17214a;--line:#c7d0ea;--pri:#3347d6;--on:#fff;--ok:#08734f;--no:#c0283d;--warn:#b86a00;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#0f1430;--card:#192047;--ink:#e8ecff;--line:#37427a;--pri:#8f9dff;--on:#10163a;--ok:#4fd6a4;--no:#ff7d8d;--warn:#ffb44d}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#0f1430;--card:#192047;--ink:#e8ecff;--line:#37427a;--pri:#8f9dff;--on:#10163a;--ok:#4fd6a4;--no:#ff7d8d;--warn:#ffb44d}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 'Bricolage Grotesque',system-ui,sans-serif}
+main{max-width:860px;margin:auto;padding:16px}
+h1{font-size:clamp(2.4rem,9vw,4rem);margin:8px 0}
+button,input{font:inherit;color:inherit;border:2px solid var(--line);background:var(--card);border-radius:10px;padding:9px 15px}
+button{cursor:pointer}button.a{background:var(--pri);border-color:var(--pri);color:var(--on);font-weight:700}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0;align-items:center}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
+.grid button{text-align:left;padding:18px}.grid b{display:block;font-size:1.3rem;color:var(--pri)}
+input{flex:1;min-width:200px}
+svg{width:100%;height:auto;background:var(--card);border:2px solid var(--line);border-radius:14px;user-select:none}
+svg.edit{touch-action:none;cursor:crosshair}
+.fb{border-left:8px solid var(--ok);background:var(--card);padding:10px 16px;border-radius:8px;animation:in .3s}.fb.no{border-color:var(--no)}
+@keyframes in{from{opacity:0;transform:translateY(8px)}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}}
+</style></head><body><main id="app"></main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+<script>
+//L
+// Daten: Name, Länge der Hauptkette, Seitenketten (Position+m/e), OH-Position, Stufe
+const RAW=`Methan,1,,0,1;Ethan,2,,0,1;Propan,3,,0,1;Butan,4,,0,1;Pentan,5,,0,1;Hexan,6,,0,1;Methanol,1,,1,1;Ethanol,2,,1,1;Propan-1-ol,3,,1,1;Butan-1-ol,4,,1,1;Pentan-1-ol,5,,1,1;
+Heptan,7,,0,2;Octan,8,,0,2;2-Methylpropan,3,2m,0,2;2-Methylbutan,4,2m,0,2;2-Methylpentan,5,2m,0,2;3-Methylpentan,5,3m,0,2;2-Methylhexan,6,2m,0,2;3-Methylhexan,6,3m,0,2;Propan-2-ol,3,,2,2;Butan-2-ol,4,,2,2;Pentan-2-ol,5,,2,2;Pentan-3-ol,5,,3,2;Hexan-3-ol,6,,3,2;2-Methylpropan-1-ol,3,2m,1,2;
+2,2-Dimethylpropan,3,2m 2m,0,3;2,2-Dimethylbutan,4,2m 2m,0,3;2,3-Dimethylbutan,4,2m 3m,0,3;2,4-Dimethylpentan,5,2m 4m,0,3;3,3-Dimethylpentan,5,3m 3m,0,3;3-Ethylpentan,5,3e,0,3;3-Ethyl-2-methylpentan,5,3e 2m,0,3;4-Ethyl-2-methylhexan,6,4e 2m,0,3;2,2,4-Trimethylpentan,5,2m 2m 4m,0,3;2-Methylpropan-2-ol,3,2m,2,3;2-Methylbutan-2-ol,4,2m,2,3;3-Methylbutan-1-ol,4,3m,1,3;3-Methylbutan-2-ol,4,3m,2,3;3-Methylpentan-2-ol,5,3m,2,3;3-Methylpentan-3-ol,5,3m,3,3;4-Methylpentan-2-ol,5,4m,2,3`;
+const VAL={C:4,H:1,O:2},STEM=['Meth','Eth','Prop','But','Pent','Hex','Hept','Oct'];
+function build(s){const[name,n,sub,oh,level]=s;const atoms=[],bonds=[];
+const add=(el,x,y)=>atoms.push({el,x,y})-1,link=(a,b,o=1)=>bonds.push([a,b,o]);
+const H=(p,dx,dy)=>link(p,add('H',atoms[p].x+dx,atoms[p].y+dy));
+const C=[...Array(n)].map((_,i)=>add('C',i*100,0));C.slice(1).forEach((c,i)=>link(C[i],c));
+const subs=sub?sub.split(' ').map(t=>[parseInt(t),t.slice(-1)]):[];
+const used=C.map(()=>[]);
+const free=i=>used[i].includes(-1)?1:-1;
+subs.forEach(([p,t])=>{const i=p-1,d=free(i);used[i].push(d);let a=add('C',i*100,d*100);link(C[i],a);
+if(t=='e'){H(a,-36,0);H(a,36,0);const b=add('C',i*100,d*190);link(a,b);H(b,-36,0);H(b,36,0);H(b,0,d*36)}else{H(a,-36,0);H(a,36,0);H(a,0,d*36)}});
+if(oh){const i=oh-1,d=free(i);used[i].push(d);const o=add('O',i*100,d*70);link(C[i],o);H(o,0,d*50)}
+C.forEach((c,i)=>{if(i==0)H(c,-45,0);if(i==n-1)H(c,45,0);let need=4-bonds.filter(b=>b[0]==c||b[1]==c).length;for(const d of[-1,1])if(need>0&&!used[i].includes(d)){H(c,0,d*40);need--}if(need>0)H(c,-45,0)});
+const count=e=>atoms.filter(a=>a.el==e).length,f=e=>count(e)?e+(count(e)>1?count(e):''):'';
+const v=[name];const q=name.match(/^(.*?)((?:meth|eth|prop|but|pent|hex)an)-(\d)-ol$/i);if(q)v.push((q[1]?q[1]+'-':'')+q[3]+'-'+q[2]+'ol');
+if(name=='Ethanol')v.push('Ethan-1-ol');
+if(/^2-Methylpro|^2-Methylbutan$|^2,2-Dimethylpro/.test(name))v.push(name.replace(/^(2-|2,2-)/,''));
+const why=[`Längste geeignete Kette: ${n} C-Atom${n>1?'e':''}${oh?' (sie muss das C mit der OH-Gruppe enthalten)':''} → Stamm „${STEM[n-1]}an“.`];
+const loc=rev=>[...(oh?[rev?n+1-oh:oh]:[]),...subs.map(x=>rev?n+1-x[0]:x[0]).sort((a,b)=>a-b)];
+if(oh||subs.length){const a=loc(0).join(','),b=loc(1).join(',');why.push(a==b?`Nummerierung: beide Richtungen ergeben ${a}.`:`Nummerierung von links im Bild: Positionen ${a} statt ${b}. ${oh?'Die OH-Gruppe bekommt die kleinste Zahl.':'Die erste abweichende Zahl soll möglichst klein sein.'}`)}
+why.push(subs.length?'Seitenketten: '+subs.map(([p,t])=>(t=='m'?'Methyl':'Ethyl')+' an C'+p).join(', ')+'. Alphabetisch ordnen (Ethyl vor Methyl); gleiche mit di-, tri- zusammenfassen.':'Keine Seitenketten.');
+if(name=='3-Ethyl-2-methylpentan')why.push('Bei gleich langen Ketten gewinnt die mit den meisten Seitenketten.');
+why.push(oh?`Funktionelle Gruppe: Hydroxygruppe (OH) → Endung „-ol“${n>2?' mit Position '+oh:''}.`:'Keine funktionelle Gruppe: ein Alkan, Endung „-an“.');why.push('Vollständiger Name: '+name);
+return{id:name,name,aliases:v,level,cls:oh?'Alkanole':'Alkane',formula:f('C')+f('H')+f('O'),atoms,bonds,lonePairs:count('O')*2,why}}
+const MOLS=RAW.replace(/\n/g,'').split(';').map(r=>{const p=r.split(',');const t=p.splice(p.length-4);return build([p.join(','),+t[0],t[1],+t[2],+t[3]])});
+const norm=s=>s.toLowerCase().replace(/[\s–]/g,m=>m=='–'?'-':'');
+const used=(g,i)=>g.bonds.reduce((s,b)=>s+(b[0]==i||b[1]==i?b[2]:0),0);
+// Kanonischer Baumcode: unabhängig von Lage und Reihenfolge
+function canon(g){const adj=g.atoms.map(()=>[]);g.bonds.forEach(([a,b,o])=>{adj[a].push([b,o]);adj[b].push([a,o])});
+const code=(v,p)=>g.atoms[v].el+'('+adj[v].filter(e=>e[0]!=p).map(([w,o])=>o+code(w,v)).sort().join('')+')';
+return g.atoms.map((_,i)=>code(i,-1)).sort()[0]}
+function check(g,m){if(!g.atoms.length)return'Der Zeichenbereich ist leer.';
+const bad=g.atoms.filter((a,i)=>used(g,i)!=VAL[a.el]);if(bad.length)return`${bad.length} Atom(e) mit falscher Wertigkeit (orange markiert). C braucht 4, O 2, H 1 Bindung.`;
+const seen=new Set([0]);for(let k=0;k<g.atoms.length;k++)g.bonds.forEach(([a,b])=>{if(seen.has(a))seen.add(b);if(seen.has(b))seen.add(a)});
+if(seen.size<g.atoms.length)return'Die Zeichnung besteht aus mehreren getrennten Teilen.';
+const sum=x=>x.atoms.map(a=>a.el).sort().join('');if(sum(g)!=sum(m))return`Die Summenformel passt nicht. Gesucht ist ${m.formula}.`;
+if(g.bonds.length!=g.atoms.length-1||canon(g)!=canon(m))return'Die Summenformel stimmt, aber die Atome sind anders verknüpft.';return''}
+//E
+const{useState:S,useRef:R,createElement:h}=React;
+function Mol({g,svg,mark,sel,on}){let box=[0,0,800,520];
+if(!svg){const x=g.atoms.map(a=>a.x),y=g.atoms.map(a=>a.y),w=Math.max(360,Math.max(...x)-Math.min(...x)+60),t=Math.max(200,Math.max(...y)-Math.min(...y)+60);box=[(Math.max(...x)+Math.min(...x)-w)/2,(Math.max(...y)+Math.min(...y)-t)/2,w,t]}
+return h('svg',{viewBox:box.join(' '),ref:svg,className:svg?'edit':'',style:{maxHeight:520},role:'img','aria-label':'Lewis-Strukturformel',...on},
+g.bonds.map(([a,b,o],k)=>{const p=g.atoms[a],q=g.atoms[b],d=Math.hypot(q.x-p.x,q.y-p.y)||1,ux=(q.x-p.x)/d,uy=(q.y-p.y)/d;
+return[...Array(o)].map((_,i)=>{const s=(i-(o-1)/2)*7;return h('line',{key:k+'-'+i,x1:p.x+ux*13-uy*s,y1:p.y+uy*13+ux*s,x2:q.x-ux*13-uy*s,y2:q.y-uy*13+ux*s,stroke:'var(--ink)',strokeWidth:2.5})})}),
+g.atoms.map((a,i)=>{const angles=g.bonds.filter(b=>b[0]==i||b[1]==i).map(b=>{const q=g.atoms[b[0]==i?b[1]:b[0]];return Math.atan2(q.y-a.y,q.x-a.x)});
+const pairs=[];if(a.el=='O')for(let k=0;k<2;k++){const dist=t=>Math.min(9,...angles.map(u=>Math.abs(Math.atan2(Math.sin(t-u),Math.cos(t-u)))));const t=[0,4,2,6,1,3,5,7].map(j=>j*Math.PI/4).sort((u,v)=>dist(v)-dist(u))[0];angles.push(t);pairs.push(t)}
+return h('g',{key:i},sel===i&&h('circle',{cx:a.x,cy:a.y,r:19,fill:'none',stroke:'var(--pri)',strokeWidth:3}),
+h('text',{x:a.x,y:a.y+8,textAnchor:'middle',fontSize:24,fontWeight:700,fill:mark&&used(g,i)!=VAL[a.el]?'var(--warn)':a.el=='O'?'var(--no)':'var(--ink)'},a.el),
+pairs.map(t=>{const c=Math.cos(t),s=Math.sin(t),x=a.x+c*17,y=a.y+s*17;return h('line',{key:t,x1:x-s*9,y1:y+c*9,x2:x+s*9,y2:y-c*9,stroke:'var(--no)',strokeWidth:3})}))}))}
+function Editor({g,set}){const[tool,T]=S('C'),[sel,Sel]=S(null),[msg,M]=S(''),[hist,Hs]=S([]),svg=R(),drag=R(null);
+const save=n=>{Hs([...hist,g]);set(n);M('')};
+const pt=e=>{const p=new DOMPoint(e.clientX,e.clientY).matrixTransform(svg.current.getScreenCTM().inverse());return{x:Math.max(15,Math.min(785,p.x)),y:Math.max(15,Math.min(505,p.y))}};
+const hit=p=>g.atoms.findIndex(a=>Math.hypot(a.x-p.x,a.y-p.y)<22);
+const connect=(n,a,b,o)=>{if(a==b)return;const rest={atoms:n.atoms,bonds:n.bonds.filter(x=>!(x[0]==a&&x[1]==b||x[0]==b&&x[1]==a))};
+for(const i of[a,b])if(used(rest,i)+o>VAL[n.atoms[i].el])return M(`Nicht möglich: ${n.atoms[i].el} kann höchstens ${VAL[n.atoms[i].el]} Bindung(en) eingehen.`);
+rest.bonds=[...rest.bonds,[a,b,o]];save(rest)};
+const down=e=>{const p=pt(e),i=hit(p);svg.current.setPointerCapture(e.pointerId);
+if(tool=='del'){if(i>=0)return save({atoms:g.atoms.filter((_,k)=>k!=i),bonds:g.bonds.filter(b=>b[0]!=i&&b[1]!=i).map(([a,b,o])=>[a-(a>i),b-(b>i),o])});
+const k=g.bonds.findIndex(([a,b])=>{const u=g.atoms[a],v=g.atoms[b],dx=v.x-u.x,dy=v.y-u.y,t=Math.max(0,Math.min(1,((p.x-u.x)*dx+(p.y-u.y)*dy)/(dx*dx+dy*dy||1)));return Math.hypot(u.x+t*dx-p.x,u.y+t*dy-p.y)<14});
+if(k>=0)save({atoms:g.atoms,bonds:g.bonds.filter((_,j)=>j!=k)});return}
+drag.current={i,p,moved:false,before:g}};
+const move=e=>{const d=drag.current;if(!d||d.i<0)return;const p=pt(e);if(!d.moved&&Math.hypot(p.x-d.p.x,p.y-d.p.y)<8)return;d.moved=true;if(tool[0]!='b')set({bonds:g.bonds,atoms:g.atoms.map((a,k)=>k==d.i?{...a,...p}:a)})};
+const up=e=>{const d=drag.current;drag.current=null;if(!d)return;const p=pt(e),{i}=d;
+if(tool[0]=='b'){const j=hit(p),o=+tool[1];if(d.moved&&i>=0&&j>=0){Sel(null);return connect(g,i,j,o)}if(j<0)return Sel(null);if(sel===null)return Sel(j);Sel(null);return connect(g,sel,j,o)}
+if(d.moved){if(i>=0)Hs([...hist,d.before]);return}
+if(tool=='mv')return;
+if(i<0)return save({bonds:g.bonds,atoms:[...g.atoms,{el:tool,...p}]});
+if(used(g,i)>=VAL[g.atoms[i].el])return M('Dieses Atom ist schon voll gebunden.');
+const a=g.atoms[i],len=tool=='H'?48:80;
+const q=[0,2,4,6,1,3,5,7].map(j=>({x:a.x+len*Math.cos(j*Math.PI/4),y:a.y+len*Math.sin(j*Math.PI/4)})).filter(q=>q.x>15&&q.x<785&&q.y>15&&q.y<505).map(q=>[q,Math.min(...g.atoms.map(b=>Math.hypot(b.x-q.x,b.y-q.y)))]).sort((u,v)=>Math.min(v[1],45)-Math.min(u[1],45))[0][0];
+connect({bonds:g.bonds,atoms:[...g.atoms,{el:tool,...q}]},i,g.atoms.length,1)};
+return h('div',null,h('div',{className:'row'},[['C','C'],['H','H'],['O','O'],['b1','Einfach −'],['b2','Doppel ='],['b3','Dreifach ≡'],['mv','Verschieben'],['del','Löschen']].map(([k,l])=>h('button',{key:k,className:tool==k?'a':'','aria-pressed':tool==k,onClick:()=>{T(k);Sel(null)}},l)),
+h('button',{disabled:!hist.length,onClick:()=>{set(hist[hist.length-1]);Hs(hist.slice(0,-1));Sel(null)}},'Rückgängig'),h('button',{onClick:()=>{save({atoms:[],bonds:[]});Sel(null)}},'Leeren')),
+h(Mol,{g,svg,sel,mark:true,on:{onPointerDown:down,onPointerMove:move,onPointerUp:up,onPointerCancel:()=>drag.current=null}}),
+h('div',{role:'status'},msg||'Element wählen: auf freie Fläche tippen setzt ein Atom, auf ein Atom tippen hängt eines an. Bindung: zwei Atome antippen oder von Atom zu Atom ziehen. Orange = Bindungen fehlen.'))}
+const EMPTY={right:0,wrong:0,points:0,best:0,solved:{},cls:{}};
+const load=()=>{try{return{...EMPTY,...JSON.parse(localStorage.getItem('cq'))}}catch(e){return EMPTY}};
+function Game({mode,pool,prog,record,home}){const free=mode=='free';
+const[list]=S(()=>[...pool].sort(()=>Math.random()-.5).slice(0,free?pool.length:8));
+const[i,I]=S(0),[kind,K]=S(mode=='draw'?'draw':'name'),[text,X]=S(''),[g,G]=S({atoms:[],bonds:[]}),[res,Res]=S(null),[st,St]=S({r:0,w:0,p:0,streak:0});
+const m=list[i%list.length];
+const answer=give=>{if(res)return;if(!give&&kind=='name'&&!text.trim())return;
+const err=give?'Lösung angezeigt.':kind=='name'?(m.aliases.some(a=>norm(a)==norm(text))?'':'Der Name stimmt nicht.'):check(g,m);
+const ok=!err,streak=ok?st.streak+1:0,p=ok&&!free?10*m.level+(streak>=3?5:0):0;
+St({r:st.r+ok,w:st.w+!ok,p:st.p+p,streak});Res({ok,err,p,give});if(!give)record(m,ok,p,streak)};
+const next=()=>{I(i+1);X('');G({atoms:[],bonds:[]});Res(null)};
+const stats=h('p',null,`Richtig: ${st.r} · Falsch: ${st.w} · ${free?'':'Punkte: '+st.p+' · '}Trefferquote: ${st.r+st.w?Math.round(100*st.r/(st.r+st.w)):0} %`);
+if(!free&&i>=list.length)return h('div',null,h('h1',null,'Runde geschafft'),stats,h('button',{className:'a',onClick:home},'Zum Menü'));
+return h('div',null,h('div',{className:'row'},h('button',{onClick:home},'Menü'),h('span',null,(free?'Freies Üben':`Aufgabe ${i+1}/${list.length}`)+` · Stufe ${m.level} · Serie ${st.streak}`),free&&['name','draw'].map(k=>h('button',{key:k,className:kind==k?'a':'',onClick:()=>{K(k);Res(null);X('');G({atoms:[],bonds:[]})}},k=='name'?'Benennen':'Zeichnen'))),
+kind=='name'?h(React.Fragment,null,h('h2',null,'Wie heißt dieses Molekül?'),h(Mol,{g:m}),h('div',{className:'row'},h('input',{value:text,placeholder:'IUPAC-Name','aria-label':'IUPAC-Name',autoComplete:'off',autoCorrect:'off',spellCheck:false,disabled:!!res,onChange:e=>X(e.target.value),onKeyDown:e=>e.key=='Enter'&&answer()})))
+:h(React.Fragment,null,h('h2',null,'Zeichne '+m.name),h(Editor,{key:i,g,set:n=>{G(n);res&&!res.ok&&Res(null)}})),
+!res&&h('div',{className:'row'},h('button',{className:'a',onClick:()=>answer()},'Antwort überprüfen'),free&&h('button',{onClick:()=>answer(true)},'Lösung zeigen')),
+res&&h('div',{className:'fb'+(res.ok?'':' no'),role:'status'},h('h3',null,res.ok?`Richtig!${res.p?' +'+res.p+' Punkte':''}`:res.give?'Lösung':'Leider falsch'),!res.ok&&h(React.Fragment,null,h('p',null,res.err),h('p',null,h('b',null,`${m.name} (${m.formula})`)),h('ol',null,m.why.map(w=>h('li',{key:w},w))),kind=='draw'&&h(Mol,{g:m}))),
+res&&h('div',{className:'row'},h('button',{className:'a',onClick:next},'Weiter'),free&&stats))}
+function App(){const[view,V]=S('menu'),[cls,C]=S(['Alkane','Alkanole']),[lv,L]=S(1),[prog,P]=S(load),[ask,A]=S(false);
+const persist=n=>{try{localStorage.setItem('cq',JSON.stringify(n))}catch(e){}return n};
+const record=(m,ok,p,streak)=>P(o=>{const c=o.cls[m.cls]||[0,0];return persist({right:o.right+ok,wrong:o.wrong+!ok,points:o.points+p,best:Math.max(o.best,streak),solved:ok?{...o.solved,[m.id]:1}:o.solved,cls:{...o.cls,[m.cls]:[c[0]+ok,c[1]+1]}})});
+const classes=[...new Set(MOLS.map(m=>m.cls))],pool=MOLS.filter(m=>cls.includes(m.cls)&&(lv==0||m.level==lv)),home=()=>V('menu');
+if(view=='progress')return h('div',null,h('button',{onClick:home},'Menü'),h('h1',null,'Lernfortschritt'),h('p',null,`${prog.points} Punkte · ${prog.right} richtig · ${prog.wrong} falsch · ${prog.right+prog.wrong?Math.round(100*prog.right/(prog.right+prog.wrong)):0} % Trefferquote · beste Serie ${prog.best}`),
+classes.map(c=>{const all=MOLS.filter(m=>m.cls==c),n=all.filter(m=>prog.solved[m.id]).length,q=prog.cls[c];return h('p',{key:c},`${c}: ${n} von ${all.length} Molekülen gelöst${q?`, ${Math.round(100*q[0]/q[1])} % richtig`:''}`,h('br'),h('progress',{max:all.length,value:n,style:{width:'100%'}}))}),
+h('button',{onClick:()=>{if(ask){P(persist(EMPTY));A(false)}else A(true)}},ask?'Wirklich alles löschen?':'Fortschritt zurücksetzen'));
+if(view!='menu')return h(Game,{mode:view,pool,prog,record,home});
+const chip=(on,label,f)=>h('button',{key:label,className:on?'a':'','aria-pressed':on,onClick:f},label);
+return h('div',null,h('h1',null,'ChemQuest'),h('p',null,'Benenne und baue organische Moleküle.'),
+h('div',{className:'row'},'Stoffklassen:',classes.map(c=>chip(cls.includes(c),c,()=>{const n=cls.includes(c)?cls.filter(x=>x!=c):[...cls,c];n.length&&C(n)}))),
+h('div',{className:'row'},'Stufe:',['Alle','Einfach','Mittel','Schwer'].map((l,i)=>chip(lv==i,l,()=>L(i)))),
+h('div',{className:'grid'},[['name','Molekül benennen','Strukturformel sehen, Namen eingeben'],['draw','Molekül zeichnen','Aus dem Namen die Lewis-Formel bauen'],['free','Freies Üben','Ohne Punkte, mit Lösung auf Wunsch'],['progress','Lernfortschritt',prog.points+' Punkte gesammelt']].map(([k,t,d])=>h('button',{key:k,onClick:()=>V(k)},h('b',null,t),d))))}
+ReactDOM.createRoot(document.getElementById('app')).render(h(App));
+</script></body></html>
